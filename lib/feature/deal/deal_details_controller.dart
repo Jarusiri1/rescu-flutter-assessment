@@ -22,6 +22,11 @@ class DealDetailsController extends GetxController {
   final _quantityLeft = RxnInt();
   int? get quantityLeft => _quantityLeft.value;
 
+  //Keep the worker so we can stop it later.
+  //Before, ever() returned a Worker but we threw it away,
+  //so nobody could stop it.
+  Worker? _cartWorker;
+
   @override
   void onInit() {
     super.onInit();
@@ -33,7 +38,15 @@ class DealDetailsController extends GetxController {
     });
     // Whenever the cart changes, re-check this deal's remaining stock so the
     // details screen never shows stale availability.
-    ever(cartService.itemCount, (_) => _recheckAvailability());
+    _cartWorker = ever(cartService.itemCount, (_) => _recheckAvailability());
+  }
+
+  // cartService lives for the whole app, so it keeps calling this worker
+  // even after the screen is closed. We must stop the worker ourselves.
+  @override
+  void onClose() {
+    _cartWorker?.dispose();
+    super.onClose();
   }
 
   Future<void> _recheckAvailability() async {
