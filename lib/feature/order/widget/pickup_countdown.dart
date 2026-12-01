@@ -1,10 +1,8 @@
 import 'dart:async';
-
 import 'package:flutter/material.dart';
-
 import '../../../app_config.dart';
 
-/// Live countdown until the pickup window opens.
+///Live countdown until the pickup window opens.
 class PickupCountdown extends StatefulWidget {
   final DateTime pickupStart;
 
@@ -15,12 +13,24 @@ class PickupCountdown extends StatefulWidget {
 }
 
 class _PickupCountdownState extends State<PickupCountdown> {
+  //Keep a reference to the timer so we can stop it later.
+  //before, the timer was created but never saved,so nobody could cancel it.
+  Timer? _timer;
+
   @override
   void initState() {
     super.initState();
-    Timer.periodic(const Duration(seconds: 1), (_) {
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       setState(() {});
     });
+  }
+
+  //The timer belongs to Dart,not to this widget.
+  //When the widget is removed,the timer keeps running unless we stop it here.
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
   }
 
   @override
