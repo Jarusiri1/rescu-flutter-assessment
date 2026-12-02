@@ -14,103 +14,124 @@ class HomeScreen extends GetView<HomeController> {
 
   @override
   Widget build(BuildContext context) {
-    return Obx(() {
-      final offset = controller.scrollOffset.value;
-      return Scaffold(
-        appBar: AppBar(
-          elevation: offset > 4 ? 2 : 0,
-          shadowColor: Colors.black26,
-          title: const Row(
-            children: [
-              Icon(Icons.eco, color: AppConfig.primaryGreen),
-              SizedBox(width: 8),
-              Text('Rescu',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
+    return Scaffold(
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(kToolbarHeight),
+        // Only the AppBar rebuilds when the scroll threshold is crossed.
+        child: Obx(() => _buildAppBar(context, controller.isScrolled.value)),
+      ),
+      body: Obx(() {
+        if (controller.isLoading.value) {
+          return ListView(
+            children: const [
+              ShimmerDealCard(),
+              ShimmerDealCard(),
+              ShimmerDealCard(),
             ],
-          ),
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.search),
-              onPressed: () => Get.toNamed(Routes.search),
-            ),
-            IconButton(
-              icon: const Icon(Icons.map_outlined),
-              onPressed: () => Get.toNamed(Routes.map),
-            ),
-            IconButton(
-              icon: const Icon(Icons.receipt_long_outlined),
-              onPressed: () => Get.toNamed(Routes.orders),
-            ),
-            IconButton(
-              icon: const Icon(Icons.shopping_bag_outlined),
-              onPressed: () => Get.toNamed(Routes.cart),
-            ),
-            PopupMenuButton<String>(
-              onSelected: (value) {
-                if (value == 'deeplink') _showDeepLinkDialog(context);
-                if (value == 'analytics') Get.toNamed(Routes.analyticsDebug);
-              },
-              itemBuilder: (context) => const [
-                PopupMenuItem(
-                    value: 'deeplink', child: Text('Simulate deep link…')),
-                PopupMenuItem(
-                    value: 'analytics', child: Text('Analytics debug')),
-              ],
-            ),
+          );
+        }
+        return _buildFeed();
+      }),
+      floatingActionButton: Obx(() => controller.showScrollToTop.value
+          ? FloatingActionButton.small(
+              onPressed: controller.scrollToTop,
+              child: const Icon(Icons.arrow_upward),
+            )
+          : const SizedBox.shrink()),
+    );
+  }
+
+  AppBar _buildAppBar(BuildContext context, bool isScrolled) {
+    return AppBar(
+      elevation: isScrolled ? 2 : 0,
+      shadowColor: Colors.black26,
+      title: const Row(
+        children: [
+          Icon(Icons.eco, color: AppConfig.primaryGreen),
+          SizedBox(width: 8),
+          Text('Rescu',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
+        ],
+      ),
+      actions: [
+        IconButton(
+          icon: const Icon(Icons.search),
+          onPressed: () => Get.toNamed(Routes.search),
+        ),
+        IconButton(
+          icon: const Icon(Icons.map_outlined),
+          onPressed: () => Get.toNamed(Routes.map),
+        ),
+        IconButton(
+          icon: const Icon(Icons.receipt_long_outlined),
+          onPressed: () => Get.toNamed(Routes.orders),
+        ),
+        IconButton(
+          icon: const Icon(Icons.shopping_bag_outlined),
+          onPressed: () => Get.toNamed(Routes.cart),
+        ),
+        PopupMenuButton<String>(
+          onSelected: (value) {
+            if (value == 'deeplink') _showDeepLinkDialog(context);
+            if (value == 'analytics') Get.toNamed(Routes.analyticsDebug);
+          },
+          itemBuilder: (context) => const [
+            PopupMenuItem(value: 'deeplink', child: Text('Simulate deep link…')),
+            PopupMenuItem(value: 'analytics', child: Text('Analytics debug')),
           ],
         ),
-        body: controller.isLoading.value
-            ? ListView(
-                children: const [
-                  ShimmerDealCard(),
-                  ShimmerDealCard(),
-                  ShimmerDealCard(),
-                ],
-              )
-            : SmartRefresher(
-                controller: controller.refreshController,
-                enablePullDown: true,
-                enablePullUp: true,
-                onRefresh: controller.refreshDeals,
-                onLoading: controller.loadMore,
-                child: ListView(
-                  controller: controller.scrollController,
-                  children: [
-                    if (controller.flashDeals.isNotEmpty)
-                      FlashDealsSection(deals: controller.flashDeals),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                      child: Row(
-                        children: [
-                          const Text('Nearby deals',
-                              style: TextStyle(
-                                  fontSize: 17, fontWeight: FontWeight.bold)),
-                          const Spacer(),
-                          FilterChip(
-                            label: const Text('Pickup today'),
-                            selected: controller.todayOnly.value,
-                            onSelected: (v) => controller.todayOnly.value = v,
-                          ),
-                        ],
-                      ),
-                    ),
-                    ...controller.visibleDeals
-                        .map((deal) => DealCard(deal: deal)),
-                    const SizedBox(height: 24),
-                  ],
-                ),
-              ),
-        floatingActionButton: offset > 800
-            ? FloatingActionButton.small(
-                onPressed: controller.scrollToTop,
-                child: const Icon(Icons.arrow_upward),
-              )
-            : null,
-      );
-    });
+      ],
+    );
+  }
+
+  Widget _buildFeed() {
+    // Read the observables here, so this Obx rebuilds only when the feed changes.
+    final visible = controller.visibleDeals;
+    return SmartRefresher(
+      controller: controller.refreshController,
+      enablePullDown: true,
+      enablePullUp: true,
+      onRefresh: controller.refreshDeals,
+      onLoading: controller.loadMore,
+      child: CustomScrollView(
+        controller: controller.scrollController,
+        slivers: [
+          if (controller.flashDeals.isNotEmpty)
+            SliverToBoxAdapter(
+              child: FlashDealsSection(deals: controller.flashDeals),
+            ),
+          SliverToBoxAdapter(child: _buildSectionHeader()),
+          SliverList.builder(
+            itemCount: visible.length,
+            itemBuilder: (context, i) => DealCard(deal: visible[i]),
+          ),
+          const SliverToBoxAdapter(child: SizedBox(height: 24)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionHeader() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: Row(
+        children: [
+          const Text('Nearby deals',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+          const Spacer(),
+          // Scoped Obx: toggling the chip rebuilds only the chip.
+          Obx(() => FilterChip(
+                label: const Text('Pickup today'),
+                selected: controller.todayOnly.value,
+                onSelected: (v) => controller.todayOnly.value = v,
+              )),
+        ],
+      ),
+    );
   }
 
   void _showDeepLinkDialog(BuildContext context) {
+    // (คงเดิมจากไฟล์เดิม ไม่ได้แก้ในรอบนี้)
     final textController =
         TextEditingController(text: 'rescu://open/deal?id=42&source=push');
     Get.dialog(
@@ -129,9 +150,7 @@ class HomeScreen extends GetView<HomeController> {
               final uri = Uri.tryParse(textController.text.trim());
               Get.back();
               if (uri == null) return;
-              final route = uri.hasQuery
-                  ? '${uri.path}?${uri.query}'
-                  : uri.path;
+              final route = uri.hasQuery ? '${uri.path}?${uri.query}' : uri.path;
               Get.toNamed(route);
             },
             child: const Text('Open'),
