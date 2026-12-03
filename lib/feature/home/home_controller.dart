@@ -16,7 +16,6 @@ class HomeController extends GetxController {
   final isLoading = true.obs;
   final todayOnly = false.obs;
 
-
   // Flips only when crossing a threshold, so listeners do not rebuild every pixel.
   final isScrolled = false.obs;
   final showScrollToTop = false.obs;
@@ -71,7 +70,6 @@ class HomeController extends GetxController {
     // start a new generation, which invalidates pending requests.
     final generation = ++_generation;
     _isRefreshing = true;
-    _isFetchingMore = false;
     try {
       final res = await dealRepo.fetchDeals(page: 1);
       // a newer refresh has started, so drop this result.
@@ -88,11 +86,12 @@ class HomeController extends GetxController {
       LogService.error('refresh failed', e);
       if (isClosed || generation != _generation) return;
       refreshController.refreshFailed();
-    }
-    _isRefreshing = false;
-    // clear the footer spinner left by a discarded or blocked loadMore.
-    if (refreshController.footerStatus == LoadStatus.loading) {
-      refreshController.loadComplete();
+    } finally {
+      _isRefreshing = false;
+      // clear the footer spinner left by a discarded or blocked loadMore.
+      if (refreshController.footerStatus == LoadStatus.loading) {
+        refreshController.loadComplete();
+      }
     }
   }
 
@@ -121,8 +120,9 @@ class HomeController extends GetxController {
       if (isClosed || generation != _generation) return;
       // show the failed state; _page needs no rollback.
       refreshController.loadFailed();
+    } finally {
+      _isFetchingMore = false;
     }
-    _isFetchingMore = false;
   }
 
   void scrollToTop() {
