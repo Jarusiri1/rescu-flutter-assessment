@@ -3,6 +3,8 @@ import 'package:get/get.dart';
 
 import '../../app_config.dart';
 import '../../model/deal_model.dart';
+import '../shared_widget/flash_countdown_text.dart';
+import '../shared_widget/flash_expiry_builder.dart';
 import '../shared_widget/the_network_image.dart';
 import 'deal_details_controller.dart';
 
@@ -75,6 +77,35 @@ class DealDetailsScreen extends GetView<DealDetailsController> {
                     ],
                   ),
                   const SizedBox(height: 16),
+                  if (deal.isFlashSale) ...[
+                    FlashExpiryBuilder(
+                      deal: deal,
+                      builder: (context, expired) => Row(
+                        children: [
+                          Icon(Icons.bolt,
+                              color: expired ? Colors.grey : Colors.red,
+                              size: 18),
+                          const SizedBox(width: 4),
+                          if (expired)
+                            const Text('Flash sale expired',
+                                style:
+                                    TextStyle(fontWeight: FontWeight.w600))
+                          else ...[
+                            const Text('Ends in ',
+                                style:
+                                    TextStyle(fontWeight: FontWeight.w600)),
+                            FlashCountdownText(
+                              endsAt: deal.flashSaleEndsAt!,
+                              style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.red.shade700),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
@@ -144,10 +175,13 @@ class DealDetailsScreen extends GetView<DealDetailsController> {
         color: Colors.white,
         child: SizedBox(
           width: double.infinity,
-          child: FilledButton.icon(
-            onPressed: controller.addToCart,
-            icon: const Icon(Icons.add_shopping_cart),
-            label: const Text('Add to bag'),
+          child: FlashExpiryBuilder(
+            deal: deal,
+            builder: (context, expired) => FilledButton.icon(
+              onPressed: expired ? null : controller.addToCart,
+              icon: const Icon(Icons.add_shopping_cart),
+              label: Text(expired ? 'Expired' : 'Add to bag'),
+            ),
           ),
         ),
       ),
