@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../app_config.dart';
+import '../../model/deal_model.dart';
 import '../shared_widget/the_network_image.dart';
 import 'deal_details_controller.dart';
 
@@ -10,7 +11,19 @@ class DealDetailsScreen extends GetView<DealDetailsController> {
 
   @override
   Widget build(BuildContext context) {
-    final deal = controller.deal;
+    // Read `deal` only after loading finishes. It is `late`, so reading it
+    // earlier (e.g. from a deep link before the fetch returns) throws.
+    return Obx(() {
+      if (controller.isLoadingDeal.value) {
+        return const Scaffold(
+          body: Center(child: CircularProgressIndicator()),
+        );
+      }
+      return _buildDetail(controller.deal);
+    });
+  }
+
+  Widget _buildDetail(DealModel deal) {
     return Scaffold(
       body: CustomScrollView(
         slivers: [
@@ -56,7 +69,8 @@ class DealDetailsScreen extends GetView<DealDetailsController> {
                       Obx(() => Chip(
                             avatar: const Icon(Icons.inventory_2_outlined,
                                 size: 16),
-                            label: Text('${controller.quantityLeft ?? '-'} left'),
+                            label: Text(
+                                '${controller.quantityLeft ?? '-'} left'),
                           )),
                     ],
                   ),

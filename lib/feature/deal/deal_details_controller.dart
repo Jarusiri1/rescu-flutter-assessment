@@ -18,31 +18,51 @@ class DealDetailsController extends GetxController {
   });
 
   late final DealModel deal;
+  final isLoadingDeal = true.obs;
 
   final _quantityLeft = RxnInt();
   int? get quantityLeft => _quantityLeft.value;
 
-  //Keep the worker so we can stop it later.
-  //Before, ever() returned a Worker but we threw it away,
-  //so nobody could stop it.
+  // Keep the worker so we can stop it in onClose().
+  // cartService outlives this controller, so the listener must be removed here.
   Worker? _cartWorker;
 
   @override
   void onInit() {
     super.onInit();
-    deal = Get.arguments as DealModel;
-    _quantityLeft.value = deal.quantityLeft;
-    analytics.logEvent('deal_details_view', {
-      'deal_id': deal.id,
-      'source': Get.parameters['source'] ?? 'unknown',
-    });
-    // Whenever the cart changes, re-check this deal's remaining stock so the
-    // details screen never shows stale availability.
-    _cartWorker = ever(cartService.itemCount, (_) => _recheckAvailability());
+    final args = Get.arguments;
+    if (args is DealModel) {
+      _setDeal(args);
+    } else {
+      // Deep links carry only the id in the query string, not a DealModel.
+      final id = int.tryParse(Get.parameters['id'] ?? '');
+      if (id == null) {
+        LogService.error('deal route without valid id', Get.parameters);
+        return;
+      }
+      _loadById(id);
+    }
   }
 
-  // cartService lives for the whole app, so it keeps calling this worker
-  // even after the screen is closed. We must stop the worker ourselves.
+  Future<void> _loadById(int id) async {
+    try {
+      _setDeal(await dealRepo.fetchById(id));
+    } catch (e) {
+      LogService.error('load deal by id failed', e);
+    }
+  }
+
+  void _setDeal(DealModel d) {
+    deal = d;
+    _quantityLeft.value = d.quantityLeft;
+    isLoadingDeal.value = false;
+    analytics.logEvent('deal_details_view', {
+      'deal_id': d.id,
+      'source': Get.parameters['source'] ?? 'unknown',
+    });
+    _cartWorker ??= ever(cartService.itemCount, (_) => _recheckAvailability());
+  }
+
   @override
   void onClose() {
     _cartWorker?.dispose();
